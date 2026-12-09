@@ -1,0 +1,30 @@
+# ATAWI MUSIC
+
+> ATAWI MUSICは、音楽を入口に記憶と人生を読み直す個人音楽アーカイブです。公式YouTubeリンクを確認できる1000件の音楽考察記事を掲載しています。
+
+公式YouTubeにあるミュージックビデオ（MV）を1曲ずつ紹介する個人運営のサイトです。各記事は、公式動画へのリンク、発表年、「曲・歌詞・MV」の3つの観点の評価と選定理由で構成しています。
+
+運営: 大石浩之（https://atawimusic.link/about）
+
+- サイト: https://atawimusic.link/
+- 全ページ一覧: https://atawimusic.link/sitemap.xml
+
+## 主なページ
+
+- [プロフィール｜大石浩之](https://atawimusic.link/about): ATAWI MUSICの運営者、大石浩之のプロフィール。音楽、MV、作り手への敬意、YouTubeへの感謝、街と家・土地の記憶について。
+- [お問い合わせ](https://atawimusic.link/contact): ATAWI MUSICを運営する大石浩之の関連サイトと相談窓口を紹介します。
+- [音楽と記憶](https://atawimusic.link/home-and-memory): 音楽が呼び起こす記憶と、家・土地・地域に残る時間について。
+- [大石セレクション基準](https://atawimusic.link/oishi-selection-viewpoint): ATAWI MUSICの記事で使う選曲基準『大石セレクション基準』を公開。曲・歌詞・MVの3軸で星5段階評価し、記事で最も伝えたい視点を明示します。
+
+## テーマ別
+
+- [大人になって聴く曲](https://atawimusic.link/themes/adult): 大人になって聴く曲 に関するATAWI MUSICの記事テーマ。
+- [街と仕事](https://atawimusic.link/themes/city): 街と仕事 に関するATAWI MUSICの記事テーマ。
+- [夜に聴く曲](https://atawimusic.link/themes/night): 夜に聴く曲 に関するATAWI MUSICの記事テーマ。
+- [東京の記憶](https://atawimusic.link/themes/tokyo): 東京の記憶 に関するATAWI MUSICの記事テーマ。
+- [仕事帰り](https://atawimusic.link/themes/work): 仕事帰り に関するATAWI MUSICの記事テーマ。
+
+## 曲の紹介記事
+
+- [記事一覧](https://atawimusic.link/articles/): ATAWI MUSICで公開している1000件の音楽考察記事一覧です。本人公式または公式系YouTubeリンクを確認できる曲だけを、歌手名・年代・発表年ごとに整理しています。
+- ほか1000ページ（全ページ一覧を参照）

@@ -1,0 +1,43 @@
+{
+  "base": "https://atawimusic.link",
+  "site_name": "ATAWI MUSIC",
+  "root": "..",
+  "clean_urls": "strip",
+  "page_types": {
+    "articles/": "Article"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "大石浩之",
+    "url": "https://atawimusic.link/about"
+  },
+  "publisher": {
+    "@type": "Person",
+    "name": "大石浩之",
+    "url": "https://atawimusic.link/about"
+  },
+  "exclude": [
+    ".git",
+    ".github",
+    ".wrangler",
+    "node_modules",
+    "assets",
+    "data",
+    "docs",
+    "tools"
+  ],
+  "exclude_files": [
+    "404.html",
+    "index_backup_20260705.html"
+  ],
+  "llms_caps": {
+    "articles": 1
+  },
+  "llms_sections": {
+    "themes": "テーマ別",
+    "articles": "曲の紹介記事"
+  },
+  "llms_notes": [
+    "公式YouTubeにあるミュージックビデオ（MV）を1曲ずつ紹介する個人運営のサイトです。各記事は、公式動画へのリンク、発表年、「曲・歌詞・MV」の3つの観点の評価と選定理由で構成しています。"
+  ]
+}
