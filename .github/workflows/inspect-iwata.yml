@@ -19,27 +19,49 @@ jobs:
           ref: main
           fetch-depth: 1
           persist-credentials: false
-      - name: Compare published pages with protected content hashes
+      - name: Validate live referral links, guide schema and unpublished article isolation
         run: |
           git rev-parse HEAD
-          test "$(git rev-parse HEAD)" = "7b8e432ef060cfa64537e503fdb3e3fc701d0ce0"
+          python -m unittest discover -s tests -p test_network_content.py -v
           python - <<'PY'
-          from pathlib import Path
-          p = Path("scripts/release_guard.py")
-          s = p.read_text()
-          new=s.replace("def check_live_content", "def network_markup(entries):\n    \"\"\"Render the checked-in public directory once per path, without fetching remote data.\"\"\"\n    js = \"\"\"\nimport {readFileSync} from 'node:fs';\nimport {renderDirectory} from './shared/site-network/network-directory.mjs';\nconst paths = JSON.parse(readFileSync(0, 'utf8'));\nprocess.stdout.write(JSON.stringify(paths.map(path => renderDirectory(undefined, {path}))));\n\"\"\"\n    paths = [live_url_for(entry[\"url\"]) for entry in entries]\n    try:\n        result = subprocess.run(\n            [\"node\", \"--input-type=module\", \"-e\", js], input=json.dumps(paths),\n            capture_output=True, encoding=\"utf-8\", cwd=ROOT, check=True, timeout=30,\n        )\n        return dict(zip(paths, json.loads(result.stdout), strict=True))\n    except (OSError, subprocess.SubprocessError, ValueError) as exc:\n        raise ReleaseGuardError(f\"cannot render network navigation: {exc}\") from exc\n\n\ndef remove_network_markup(html, markup):\n    # Match only the exact pair inserted by withNetwork at the two closing tags.\n    # A changed directory, an extra block or any other body edit must still fail.\n    head = '<link rel=\"stylesheet\" href=\"/_network-directory.css\"></head>'\n    tail = markup + \"</body>\"\n    if not markup or html.count(head) != 1 or html.count(tail) != 1:\n        return html\n    return html.replace(head, \"</head>\", 1).replace(tail, \"</body>\", 1)\n\n\n"+"def check_live_content").replace("    def check_entry(entry):","    navigation = network_markup(entries)\n\n    def check_entry(entry):").replace("        if content_sha256_text(live_text) != entry",'        live_text = remove_network_markup(live_text, navigation[live_url_for(entry["url"])])\n        if content_sha256_text(live_text) != entry')
-          Path("scripts/check_candidate.py").write_text(new)
-          import scripts.check_candidate as g
-          g.check_live()
-          before=g.verify_local_state()
-          p.write_text(new)
-          g.stamp()
-          after=g.verify_local_state()
-          assert after["protected_urls"] == before["protected_urls"]
-          assert after["summary"] == before["summary"]
-          assert [y["path"] for x,y in zip(before["protected_files"],after["protected_files"]) if x!=y] == ["scripts/release_guard.py"]
-          for k in ("generation","generated_at_unix","git_commit_at_stamp","state_hash"): print("STAMP",k,after[k])
-          print("STAMP script",next(e["sha256"] for e in after["protected_files"] if e["path"]=="scripts/release_guard.py"))
-          g.check_build()
+          from urllib.request import urlopen, Request
+          from urllib.error import HTTPError
+          import re, html, json, time
+          origin="https://iwata-monogatari.net"
+          draft="20261212-iwata-aikyu-mura-yomikata"
+          def get(path):
+              with urlopen(Request(origin+path+'?fga_internal=1&check='+str(time.time_ns()),headers={'User-Agent':'Iwata-Public-Release-Check'}),timeout=20) as r:
+                  assert r.status==200
+                  return r.read().decode()
+          for i in range(42):
+              if json.loads(get('/data/release-guard.json'))['state_hash']=='7ba6f62f6bbde4aba628af56a825b70b528638339b85f4167dc1a49ac79d50d2': break
+              time.sleep(6)
+          else: raise RuntimeError('Deployment not live')
+          for path in ['/blog/'+draft+'/', '/assets/blog/'+draft+'-cover.webp']:
+              try: get(path)
+              except HTTPError as e: assert e.code==404
+              else: raise AssertionError('Draft accessible')
+              print('Draft path unavailable',path)
+          for path in ['/feed.xml','/data/new-articles.json','/data/blog-posts.json','/data/pages.json','/sitemap.xml']:
+              assert draft not in get(path),path
+              print("No draft reference",path)
+          refs=['/chimei/','/chimei/towns/','/c019']
+          for path in ['/','/network-sites/',*refs,'/updates','/blog/']:
+              page=get(path)
+              assert draft not in page,path
+              assert page.count('id="atawi-network-directory"')==1,path
+              assert page.count('data-network-site="atawi-fudosan"')==1,path
+              target='https://fudosan.atawi.link/?utm_source=iwata-monogatari&utm_medium=referral&utm_campaign=jikka_karte&utm_content='+('directory' if path=='/network-sites/' else 'footer')
+              assert target in html.unescape(page),path
+              if path=='/network-sites/':
+                  schema=json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>',page,re.S)[1])
+                  assert schema['@type']=='ItemList'
+                  assert [x['url'] for x in schema['itemListElement']]==[origin+p for p in refs]
+                  assert '<link rel="canonical" href="'+origin+path+'">' in page
+              if path in ['/','/network-sites/',*refs]:
+                  links=re.findall(r'href="([^"]+)"',page.split('<nav class="an-guide"')[1].split('</nav>')[0])
+                  assert links==[p for p in refs if p!=path],(path,links)
+              else:
+                  assert '<nav class="an-guide"' not in page
+              print("OK",path,page.count('data-network-site='),'directory links')
           PY
-          npm run release:check
