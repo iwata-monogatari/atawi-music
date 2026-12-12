@@ -1,0 +1,40 @@
+name: Check Iwata and Music public releases
+on:
+  push:
+    branches: ["verify/iwata-music-release-20261212"]
+permissions:
+  contents: read
+jobs:
+  iwata:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: iwata-monogatari/iwata-monogatari.pages.dev
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify protected live pages and both article inventories
+        shell: pwsh
+        run: |
+          npm.cmd run check-live-sync
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git rev-parse HEAD
+  music:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check published navigation against the release
+        shell: pwsh
+        run: |
+          ./tools/predeploy-check.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git rev-parse HEAD
+          $html = (Invoke-WebRequest 'https://atawimusic.link/?fga_internal=1' -UseBasicParsing).Content
+          if (-not $html.Contains('utm_campaign=jikka_karte')) { Write-Output 'Production referral update pending' }
+          if (-not $html.Contains('class="an-guide"')) { Write-Output 'Production guide pending' }
