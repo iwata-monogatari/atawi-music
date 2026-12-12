@@ -1,0 +1,46 @@
+name: Inspect Iwata public HTML
+on:
+  push:
+    branches: ["verify/iwata-music-release-20261212"]
+    paths: ['.github/workflows/inspect-iwata.yml']
+permissions:
+  contents: read
+jobs:
+  iwata:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: '1'
+      npm_config_yes: 'true'
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: iwata-monogatari/iwata-monogatari.pages.dev
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Compare published pages with protected content hashes
+        run: |
+          git rev-parse HEAD
+          python - <<'PY'
+          import scripts.release_guard as g
+          import time, re, subprocess, concurrent.futures
+          local = g.verify_local_state()
+          s = subprocess.check_output(["node","--input-type=module","-e","import {renderDirectory} from './shared/site-network/network-directory.mjs';process.stdout.write(renderDirectory());"]).decode()
+          css = '<link rel="stylesheet" href="/_network-directory.css">'
+          def inspect(e):
+              u=e["url"]
+              live=g.fetch_live_text(g.live_url_for(u), 'guard-inspection-'+str(int(time.time())))
+              if g.content_sha256_text(live)==e["content_sha256"]:return (0,u,'')
+              clean=live.replace(css+'</head>', '</head>',1).replace(s+'</body>', '</body>',1)
+              if g.content_sha256_text(clean)==e["content_sha256"]:return (1,u,'')
+              def norm(v):return g.strip_injected_blocks(g.CF_BEACON_RE.sub('',v.replace('\r\n','\n').replace('\r','\n')))
+              a=norm(g.page_path_for_url(u).read_text(encoding='utf-8'))
+              b=norm(clean)
+              i=next((i for i,(x,y) in enumerate(zip(a,b)) if x!=y),min(len(a),len(b)))
+              return (2,u,(css in live,s in live,len(b)-len(a),repr(a[max(0,i-18):i+68]),repr(b[max(0,i-18):i+68]),repr(b[-120:])))
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: rows=list(pool.map(inspect,local['protected_urls']))
+          print("Original / exact injected directory and stylesheet only / others", [sum(r[0]==k for r in rows) for k in range(3)])
+          for r in [r for r in rows if r[0]==2][:4]:print("diff",r)
+          assert not any(r[0]==2 for r in rows)
+          PY
