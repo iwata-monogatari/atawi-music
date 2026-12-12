@@ -2,11 +2,15 @@ name: Check Iwata and Music public releases
 on:
   push:
     branches: ["verify/iwata-music-release-20261212"]
+    paths: ['.github/workflows/verify-public-release.yml']
 permissions:
   contents: read
 jobs:
   iwata:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
+    env:
+      PYTHONUTF8: '1'
+      npm_config_yes: 'true'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -16,10 +20,9 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Verify protected live pages and both article inventories
-        shell: pwsh
+        shell: bash
         run: |
-          npm.cmd run check-live-sync
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check-live-sync
           git rev-parse HEAD
   music:
     runs-on: windows-latest
