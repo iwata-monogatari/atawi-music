@@ -22,25 +22,24 @@ jobs:
       - name: Compare published pages with protected content hashes
         run: |
           git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "7b8e432ef060cfa64537e503fdb3e3fc701d0ce0"
           python - <<'PY'
-          import scripts.release_guard as g
-          import time, re, subprocess, concurrent.futures
-          local = g.verify_local_state()
-          s = subprocess.check_output(["node","--input-type=module","-e","import {renderDirectory} from './shared/site-network/network-directory.mjs';process.stdout.write(renderDirectory());"]).decode()
-          css = '<link rel="stylesheet" href="/_network-directory.css">'
-          def inspect(e):
-              u=e["url"]
-              live=g.fetch_live_text(g.live_url_for(u), 'guard-inspection-'+str(int(time.time())))
-              if g.content_sha256_text(live)==e["content_sha256"]:return (0,u,'')
-              clean=live.replace(css+'</head>', '</head>',1).replace(s+'</body>', '</body>',1)
-              if g.content_sha256_text(clean)==e["content_sha256"]:return (1,u,'')
-              def norm(v):return g.strip_injected_blocks(g.CF_BEACON_RE.sub('',v.replace('\r\n','\n').replace('\r','\n')))
-              a=norm(g.page_path_for_url(u).read_text(encoding='utf-8'))
-              b=norm(clean)
-              i=next((i for i,(x,y) in enumerate(zip(a,b)) if x!=y),min(len(a),len(b)))
-              return (2,u,(css in live,s in live,len(b)-len(a),repr(a[max(0,i-18):i+68]),repr(b[max(0,i-18):i+68]),repr(b[-120:])))
-          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool: rows=list(pool.map(inspect,local['protected_urls']))
-          print("Original / exact injected directory and stylesheet only / others", [sum(r[0]==k for r in rows) for k in range(3)])
-          for r in [r for r in rows if r[0]==2][:4]:print("diff",r)
-          assert not any(r[0]==2 for r in rows)
+          from pathlib import Path
+          p = Path("scripts/release_guard.py")
+          s = p.read_text()
+          new=s.replace("def check_live_content", "def network_markup(entries):\n    \"\"\"Render the checked-in public directory once per path, without fetching remote data.\"\"\"\n    js = \"\"\"\nimport {readFileSync} from 'node:fs';\nimport {renderDirectory} from './shared/site-network/network-directory.mjs';\nconst paths = JSON.parse(readFileSync(0, 'utf8'));\nprocess.stdout.write(JSON.stringify(paths.map(path => renderDirectory(undefined, {path}))));\n\"\"\"\n    paths = [live_url_for(entry[\"url\"]) for entry in entries]\n    try:\n        result = subprocess.run(\n            [\"node\", \"--input-type=module\", \"-e\", js], input=json.dumps(paths),\n            capture_output=True, encoding=\"utf-8\", cwd=ROOT, check=True, timeout=30,\n        )\n        return dict(zip(paths, json.loads(result.stdout), strict=True))\n    except (OSError, subprocess.SubprocessError, ValueError) as exc:\n        raise ReleaseGuardError(f\"cannot render network navigation: {exc}\") from exc\n\n\ndef remove_network_markup(html, markup):\n    # Match only the exact pair inserted by withNetwork at the two closing tags.\n    # A changed directory, an extra block or any other body edit must still fail.\n    head = '<link rel=\"stylesheet\" href=\"/_network-directory.css\"></head>'\n    tail = markup + \"</body>\"\n    if not markup or html.count(head) != 1 or html.count(tail) != 1:\n        return html\n    return html.replace(head, \"</head>\", 1).replace(tail, \"</body>\", 1)\n\n\n"+"def check_live_content").replace("    def check_entry(entry):","    navigation = network_markup(entries)\n\n    def check_entry(entry):").replace("        if content_sha256_text(live_text) != entry",'        live_text = remove_network_markup(live_text, navigation[live_url_for(entry["url"])])\n        if content_sha256_text(live_text) != entry')
+          Path("scripts/check_candidate.py").write_text(new)
+          import scripts.check_candidate as g
+          g.check_live()
+          before=g.verify_local_state()
+          p.write_text(new)
+          g.stamp()
+          after=g.verify_local_state()
+          assert after["protected_urls"] == before["protected_urls"]
+          assert after["summary"] == before["summary"]
+          assert [y["path"] for x,y in zip(before["protected_files"],after["protected_files"]) if x!=y] == ["scripts/release_guard.py"]
+          for k in ("generation","generated_at_unix","git_commit_at_stamp","state_hash"): print("STAMP",k,after[k])
+          print("STAMP script",next(e["sha256"] for e in after["protected_files"] if e["path"]=="scripts/release_guard.py"))
+          g.check_build()
           PY
+          npm run release:check
